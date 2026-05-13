@@ -35,6 +35,14 @@ export interface UpgradeDef {
   effects: UpgradeEffect[];
 }
 
+export interface SpecialRewardDef {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  effects: UpgradeEffect[];
+}
+
 export const UPGRADES: UpgradeDef[] = [
   {
     id: 'profane_ink',
@@ -91,5 +99,15 @@ export const UPGRADES: UpgradeDef[] = [
     costMultiplier: 1.28,
     maxLevel: 30,
     effects: [{ type: 'autoMult', value: 1.15 }]
+  }
+];
+
+export const SPECIAL_REWARDS: SpecialRewardDef[] = [
+  {
+    id: 'abyss_eye',
+    name: 'Olho do Abismo',
+    description: 'Recompensa de Cthulhu. Aumenta o ganho por clique em 25%.',
+    icon: '◉',
+    effects: [{ type: 'clickMult', value: 1.25 }]
   }
 ];

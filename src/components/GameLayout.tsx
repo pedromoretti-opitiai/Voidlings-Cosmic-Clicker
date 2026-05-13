@@ -4,11 +4,17 @@ import { CosmicBook } from './CosmicBook';
 import { UpgradePanel } from './UpgradePanel';
 import { FloatingTextLayer, type FloatingTextHandle } from './FloatingText';
 import { MilestoneTracker } from './MilestoneTracker';
+import { BossPanel } from './BossPanel';
 import { useGame } from '../systems/useGame';
+import type { AncientDef } from '../data/ancients';
 
 export function GameLayout() {
-  const { viewState, click, buy, reset, toasts } = useGame();
+  const { viewState, viewStats, click, buy, reset, summonCthulhu, activatePlayerAbility, toasts } = useGame();
   const floatRef = useRef<FloatingTextHandle | null>(null);
+
+  const summonAncient = (ancient: AncientDef) => {
+    if (ancient.bossId === 'cthulhu') summonCthulhu();
+  };
 
   return (
     <div className="game-root">
@@ -35,9 +41,15 @@ export function GameLayout() {
           />
           <FloatingTextLayer handleRef={floatRef} />
           <MilestoneTracker state={viewState} toasts={toasts} />
+          <BossPanel state={viewState} stats={viewStats} onSummon={summonCthulhu} />
         </div>
 
-        <UpgradePanel state={viewState} onBuy={buy} />
+        <UpgradePanel
+          state={viewState}
+          onBuy={buy}
+          onSummonAncient={summonAncient}
+          onActivateAbility={activatePlayerAbility}
+        />
       </main>
 
       <footer className="game-foot">
