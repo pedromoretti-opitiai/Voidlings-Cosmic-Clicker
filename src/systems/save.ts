@@ -23,6 +23,9 @@ export function loadState(): GameState {
       ...base,
       ...blob.state,
       levels: { ...(blob.state.levels ?? {}) },
+      specialRewards: { ...(blob.state.specialRewards ?? {}) },
+      abilities: { ...(blob.state.abilities ?? {}) },
+      bosses: { ...(blob.state.bosses ?? {}) },
       unlockedMilestones: { ...(blob.state.unlockedMilestones ?? {}) }
     };
   } catch {

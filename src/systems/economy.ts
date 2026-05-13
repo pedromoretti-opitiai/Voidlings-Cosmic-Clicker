@@ -1,10 +1,16 @@
-import { UPGRADES, type UpgradeDef } from '../data/upgrades';
+import { SPECIAL_REWARDS, UPGRADES, type UpgradeDef, type UpgradeEffect } from '../data/upgrades';
+import type { BossState } from './combat';
+import type { PlayerAbilityRuntimeState } from './playerAbilities';
+import { getActiveClickMultiplier, getRitualCriticalEffect } from './playerAbilities';
 
 export interface GameState {
   fragments: number;          // Fragmentos do Vazio (recurso principal)
   totalFragments: number;     // total já gerado (usado para evolução)
   totalClicks: number;
   levels: Record<string, number>; // upgradeId -> quantidade comprada
+  specialRewards: Record<string, number>; // rewardId -> timestamp de desbloqueio
+  abilities: Record<string, PlayerAbilityRuntimeState>; // abilityId -> estado ativo/cooldown
+  bosses: Record<string, BossState>; // bossId -> progresso de combate
   unlockedMilestones: Record<string, number>; // milestoneId -> timestamp
   lastTick: number;           // timestamp do último tick (para offline futuro)
 }
@@ -24,6 +30,9 @@ export function createInitialState(): GameState {
     totalFragments: 0,
     totalClicks: 0,
     levels: {},
+    specialRewards: {},
+    abilities: {},
+    bosses: {},
     unlockedMilestones: {},
     lastTick: Date.now()
   };
@@ -54,22 +63,33 @@ export function computeStats(state: GameState): DerivedStats {
   let autoFlat = 0;
   let autoMult = 1;
 
+  const applyEffect = (eff: UpgradeEffect, level: number) => {
+    switch (eff.type) {
+      case 'clickFlat': clickFlat += eff.value * level; break;
+      case 'clickMult': clickMult *= Math.pow(eff.value, level); break;
+      case 'critChance': critChance += eff.value * level; break;
+      case 'autoFlat': autoFlat += eff.value * level; break;
+      case 'autoMult': autoMult *= Math.pow(eff.value, level); break;
+    }
+  };
+
   for (const def of UPGRADES) {
     const level = state.levels[def.id] ?? 0;
     if (level <= 0) continue;
     for (const eff of def.effects) {
-      switch (eff.type) {
-        case 'clickFlat': clickFlat += eff.value * level; break;
-        case 'clickMult': clickMult *= Math.pow(eff.value, level); break;
-        case 'critChance': critChance += eff.value * level; break;
-        case 'autoFlat': autoFlat += eff.value * level; break;
-        case 'autoMult': autoMult *= Math.pow(eff.value, level); break;
-      }
+      applyEffect(eff, level);
+    }
+  }
+
+  for (const reward of SPECIAL_REWARDS) {
+    if (!state.specialRewards[reward.id]) continue;
+    for (const eff of reward.effects) {
+      applyEffect(eff, 1);
     }
   }
 
   return {
-    perClick: clickFlat * clickMult,
+    perClick: clickFlat * clickMult * getActiveClickMultiplier(state),
     critChance: Math.min(critChance, 1),
     critMultiplier: CRIT_MULTIPLIER,
     perSecond: autoFlat * autoMult
@@ -83,12 +103,18 @@ export interface ClickResult {
 }
 
 export function applyClick(state: GameState, stats: DerivedStats): ClickResult {
-  const crit = Math.random() < stats.critChance;
-  const gained = Math.max(1, Math.floor(stats.perClick * (crit ? stats.critMultiplier : 1)));
+  const normalCrit = Math.random() < stats.critChance;
+  const ritualCritical = getRitualCriticalEffect(state);
+  const ritualCrit = ritualCritical ? Math.random() < ritualCritical.chance : false;
+  const critMultiplier = Math.max(
+    normalCrit ? stats.critMultiplier : 1,
+    ritualCrit && ritualCritical ? ritualCritical.multiplier : 1
+  );
+  const gained = Math.max(1, Math.floor(stats.perClick * critMultiplier));
   state.fragments += gained;
   state.totalFragments += gained;
   state.totalClicks += 1;
-  return { gained, crit };
+  return { gained, crit: normalCrit || ritualCrit };
 }
 
 export function applyTick(state: GameState, stats: DerivedStats, dtSeconds: number): number {

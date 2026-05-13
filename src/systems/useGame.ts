@@ -13,6 +13,9 @@ import { loadState, saveState, clearSave } from '../systems/save';
 import { evaluateMilestones } from './milestones';
 import type { MilestoneDef } from '../data/milestones';
 import type { UpgradeDef } from '../data/upgrades';
+import { CTHULHU_BOSS } from '../data/enemies';
+import { applyBossDamage, summonBoss } from './combat';
+import { activateAbility } from './playerAbilities';
 
 const UI_REFRESH_MS = 100;   // 10Hz UI -- não afeta o clique
 const TICK_MS = 100;         // produção automática granular
@@ -23,7 +26,14 @@ const SAVE_MS = 5000;        // autosave
  * Cria uma nova referência de objeto para que React.memo enxergue a mudança.
  */
 function cloneState(s: GameState): GameState {
-  return { ...s, levels: { ...s.levels }, unlockedMilestones: { ...s.unlockedMilestones } };
+  return {
+    ...s,
+    levels: { ...s.levels },
+    specialRewards: { ...s.specialRewards },
+    abilities: { ...s.abilities },
+    bosses: { ...s.bosses },
+    unlockedMilestones: { ...s.unlockedMilestones }
+  };
 }
 
 /**
@@ -110,6 +120,7 @@ export function useGame() {
   const click = useCallback((): ClickResult => {
     const stats = computeStats(stateRef.current);
     const result = applyClick(stateRef.current, stats);
+    applyBossDamage(stateRef.current, CTHULHU_BOSS, result.gained);
     const newly = evaluateMilestones(stateRef.current);
     if (newly.length > 0) pushMilestoneToasts(newly);
     dirtyRef.current = true;
@@ -130,6 +141,18 @@ export function useGame() {
     return ok;
   }, [pushMilestoneToasts, syncUi]);
 
+  const summonCthulhu = useCallback((): boolean => {
+    const ok = summonBoss(stateRef.current, CTHULHU_BOSS);
+    if (ok) syncUi();
+    return ok;
+  }, [syncUi]);
+
+  const activatePlayerAbility = useCallback((abilityId: string): boolean => {
+    const ok = activateAbility(stateRef.current, abilityId);
+    if (ok) syncUi();
+    return ok;
+  }, [syncUi]);
+
   /** Reset: recria estado zerado e sincroniza imediatamente. */
   const reset = useCallback(() => {
     clearSave();
@@ -138,5 +161,5 @@ export function useGame() {
     syncUi();
   }, [syncUi]);
 
-  return { stateRef, viewState, viewStats, click, buy, reset, toasts };
+  return { stateRef, viewState, viewStats, click, buy, reset, summonCthulhu, activatePlayerAbility, toasts };
 }
